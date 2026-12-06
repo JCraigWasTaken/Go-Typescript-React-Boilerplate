@@ -19,10 +19,12 @@ const router = createBrowserRouter([
 function App() {
   return (
     <Box
-      display="flex"
-      flexDirection="column"
-      alignItems="center"
-      sx={{ height: '100vh' }}
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        height: '100vh',
+      }}
     >
       <RouterProvider router={router} />
     </Box>
