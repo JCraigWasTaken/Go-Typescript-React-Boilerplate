@@ -12,18 +12,20 @@ function CalculatorComponent(props: ICalculatorComponentProps) {
 
   return (
     <Box
-      display={'flex'}
-      flexDirection={'row'}
-      justifyContent={'center'}
-      alignItems={'center'}
-      sx={{ gap: '1rem' }}
+      sx={{
+        display: 'flex',
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: '1rem',
+      }}
     >
       <TextField
         label="A"
         value={valA}
         type="number"
         onChange={onChangeValA}
-        inputProps={{ 'data-testid': 'valueA-input' }}
+        slotProps={{ htmlInput: { 'data-testid': 'valueA-input' } }}
       />
       <Typography variant="body1">+</Typography>
       <TextField
@@ -31,7 +33,7 @@ function CalculatorComponent(props: ICalculatorComponentProps) {
         value={valB}
         type="number"
         onChange={onChangeValB}
-        inputProps={{ 'data-testid': 'valueB-input' }}
+        slotProps={{ htmlInput: { 'data-testid': 'valueB-input' } }}
       />
       <Typography variant="body1">=</Typography>
       <Typography variant="body1" data-testid="result-value">
