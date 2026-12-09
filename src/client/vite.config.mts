@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
-import { VitePWA } from 'vite-plugin-pwa';
+import { emitServiceWorker } from './plugin/emit-service-worker';
 
 // Vite replaces Create React App (react-scripts) as the client build tool and
 // dev server. Two CRA output conventions are kept deliberately:
@@ -11,16 +11,9 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   plugins: [
     react(),
-    VitePWA({
-      strategies: 'injectManifest',
-      srcDir: 'src',
-      filename: 'service-worker.ts',
-      // The app registers the worker itself (src/serviceWorkerRegistration.ts).
-      injectRegister: false,
-      // public/manifest.json is kept as it is.
-      manifest: false,
-      devOptions: { enabled: false },
-    }),
+    // Owns the service-worker build (issue #31 option 3; replaces the
+    // VitePWA injectManifest config that pulled in workbox-build).
+    emitServiceWorker(),
   ],
   server: {
     // Pin the IPv4 literal: start-server-and-test polls http://127.0.0.1:3000
