@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -16,13 +17,23 @@ import type { Plugin, ResolvedConfig } from 'vite';
 // index.html is not, so the cache name is keyed on a hash of index.html's
 // bytes. The worker deletes every other cache on activate, which is the
 // guard against returning users being stuck on a stale shell.
+//
+// PR #45 review fixes:
+// - The plugin now replaces the WHOLE placeholder token
+//   `/*__PRECACHE_MANIFEST__*/ []`: swapping only the comment left the empty
+//   array behind, so the emitted worker ended with `] [];` and was a
+//   SyntaxError (finding 1). The build ends with `node --check` on the
+//   emitted file (finding 3), and emit-service-worker.test.ts renders the
+//   REAL template and parses it.
+// - index.html is precached as `/`, not `/index.html`: the Go server answers
+//   `/index.html` with a 301 to `./`, and Chromium refuses to satisfy a
+//   navigation from a redirected cached response (finding 2). Workbox hid
+//   this by re-wrapping redirected precache responses.
+// - `revision` values were computed and ignored by the worker; dropped
+//   (finding 4). Content-hashed filenames plus the index.html-keyed build id
+//   already pin every byte.
 
-interface PrecacheEntry {
-  url: string;
-  revision: string;
-}
-
-function walk(dir: string, prefix = ''): string[] {
+export function walk(dir: string, prefix = ''): string[] {
   const found: string[] = [];
   for (const name of readdirSync(dir)) {
     const rel = prefix ? `${prefix}/${name}` : name;
@@ -34,6 +45,49 @@ function walk(dir: string, prefix = ''): string[] {
     }
   }
   return found;
+}
+
+// Precache URLs from the emitted files. index.html is served at `/` (see
+// the header: precaching `/index.html` would cache a 301), the rest keep
+// their built path.
+export function precacheUrls(emitted: string[]): string[] {
+  return emitted.sort().map(f => (f === 'index.html' ? '/' : `/${f}`));
+}
+
+// The exact placeholder tokens in src/service-worker.js. They include the
+// surrounding literal (the empty array, the quotes) so the swap is total:
+// the template is valid JS/TS on disk (tsc checks it - it lives under
+// src/), and nothing is left behind in the emitted file. Swapping only the
+// comment and leaving `[]` produced `] [];` - the finding-1 SyntaxError.
+export const MANIFEST_TOKEN = '/*__PRECACHE_MANIFEST__*/ []';
+export const BUILD_ID_TOKEN = "'/*__BUILD_ID__*/'";
+
+// Inject the manifest and build id into the template.
+export function renderServiceWorker(
+  template: string,
+  urls: string[],
+  buildId: string
+): string {
+  if (
+    !template.includes(MANIFEST_TOKEN) ||
+    !template.includes(BUILD_ID_TOKEN)
+  ) {
+    throw new Error(
+      'emit-service-worker: template is missing a placeholder token'
+    );
+  }
+  // Each token must appear exactly once: replace() swaps only the first
+  // occurrence, so a token repeated in prose (as a comment once was) would
+  // leave the real placeholder unreplaced.
+  const occurrences = (token: string) => template.split(token).length - 1;
+  if (occurrences(MANIFEST_TOKEN) !== 1 || occurrences(BUILD_ID_TOKEN) !== 1) {
+    throw new Error(
+      'emit-service-worker: a placeholder token appears more than once in the template'
+    );
+  }
+  return template
+    .replace(MANIFEST_TOKEN, JSON.stringify(urls, null, 2))
+    .replace(BUILD_ID_TOKEN, `'${buildId}'`);
 }
 
 export function emitServiceWorker(): Plugin {
@@ -71,29 +125,38 @@ export function emitServiceWorker(): Plugin {
         );
       }
 
-      const manifest: PrecacheEntry[] = emitted.sort().map(f => ({
-        url: `/${f}`,
-        // Every entry's bytes are already in the hashed name or in the
-        // index.html hash that keys BUILD_ID; revision is kept for
-        // readability/debugging of the emitted worker.
-        revision: createHash('sha256')
-          .update(readFileSync(path.join(outDir, f)))
-          .digest('hex')
-          .slice(0, 8),
-      }));
+      const urls = precacheUrls(emitted);
 
       const buildId = createHash('sha256')
         .update(readFileSync(path.join(outDir, 'index.html')))
         .digest('hex')
         .slice(0, 16);
 
-      const out = readFileSync(templatePath, 'utf8')
-        .replace('/*__PRECACHE_MANIFEST__*/', JSON.stringify(manifest, null, 2))
-        .replace('/*__BUILD_ID__*/', buildId);
+      const out = renderServiceWorker(
+        readFileSync(templatePath, 'utf8'),
+        urls,
+        buildId
+      );
 
-      writeFileSync(path.join(outDir, 'service-worker.js'), out);
+      const outFile = path.join(outDir, 'service-worker.js');
+      writeFileSync(outFile, out);
+
+      // A 200 on the served script proves nothing about it (PR #45 finding
+      // 5); parse it with the same check the review ran, so an emitted
+      // worker that the browser would reject fails the build instead.
+      try {
+        execFileSync(process.execPath, ['--check', outFile], {
+          stdio: ['ignore', 'ignore', 'pipe'],
+        });
+      } catch (err) {
+        const stderr = (err as { stderr?: Buffer }).stderr?.toString() ?? '';
+        throw new Error(
+          `emit-service-worker: emitted worker is a syntax error:\n${stderr}`
+        );
+      }
+
       console.log(
-        `emit-service-worker: wrote build/service-worker.js (build ${buildId}, precaching ${manifest.length} entries)`
+        `emit-service-worker: wrote build/service-worker.js (build ${buildId}, precaching ${urls.length} entries, node --check passed)`
       );
     },
   };

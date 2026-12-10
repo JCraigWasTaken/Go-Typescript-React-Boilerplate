@@ -1,12 +1,27 @@
 // The app's own service worker (issue #31 option 3) - no imports, no
 // build-time libraries. plugin/emit-service-worker.ts replaces the two
-// placeholder comments below with the precache manifest (the emitted,
-// content-hashed assets plus index.html) and a build id derived from
-// index.html's bytes, then writes this file to build/service-worker.js.
+// placeholder comments below with the precache URL list (the emitted,
+// content-hashed assets plus index.html served at `/`) and a build id
+// derived from index.html's bytes, then writes this file to
+// build/service-worker.js. The placeholders are the comment-plus-empty-
+// array and quoted-comment tokens on the two consts below: the plugin
+// replaces those WHOLE tokens, so the template stays valid JS/TypeScript on
+// disk and the emitted file has no leftover literal. (A comment-only swap
+// that left the empty array behind produced a stray array literal and a
+// SyntaxError in the emitted worker - PR #45 review, finding 1.) Never
+// write a placeholder token inside this file's prose: the build rejects a
+// token that appears more than once. The build enforces the result with
+// `node --check` on the emitted worker.
 //
 // Kept from the workbox version it replaces: the SKIP_WAITING message
 // contract (registration.waiting.postMessage({type:'SKIP_WAITING'})) and
-// App-Shell navigation (offline loads serve the cached index.html).
+// App-Shell navigation (offline loads serve the cached shell).
+//
+// index.html is precached as `/`, not `/index.html`: the Go server answers
+// `/index.html` with a 301 to `./`, and Chromium refuses to satisfy a
+// navigation request from a redirected cached response (PR #45 review,
+// finding 2). Workbox hid that by re-wrapping redirected precache
+// responses; here the URL the server serves directly is the cache key.
 /* eslint-disable no-undef -- service-worker global scope (self, caches,
    clients, fetch); the file must stay plain JS with no imports, so there
    are no module declarations to lean on. */
@@ -20,9 +35,7 @@ const CACHE_NAME = `app-shell-${BUILD_ID}`;
 // finish on the old build before the new one takes over.
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then(cache => cache.addAll(PRECACHE_MANIFEST.map(entry => entry.url)))
+    caches.open(CACHE_NAME).then(cache => cache.addAll(PRECACHE_MANIFEST))
   );
 });
 
@@ -47,7 +60,7 @@ self.addEventListener('fetch', event => {
     return; // never touch POSTs (the /api mutations) or cross-origin requests
   }
 
-  // App-Shell navigations: serve the cached index.html (offline entry point),
+  // App-Shell navigations: serve the cached shell (offline entry point),
   // same exemptions as the workbox route had: /_ paths and file-like paths.
   const looksLikeFile = /\/[^/?]+\.[^/]+$/.test(url.pathname);
   if (
@@ -56,7 +69,7 @@ self.addEventListener('fetch', event => {
     !looksLikeFile
   ) {
     event.respondWith(
-      caches.match('/index.html').then(cached => cached || fetch(request))
+      caches.match('/').then(cached => cached || fetch(request))
     );
     return;
   }
@@ -65,8 +78,10 @@ self.addEventListener('fetch', event => {
   // fallback for the rest (/api, runtime-fetched files). Not filling the
   // cache from the network on purpose: only build-keyed entries live in the
   // build cache, so activate's old-cache sweep really means "old build".
+  // `/index.html` requests answer from the `/` entry (the 301 above).
+  const cacheKey = url.pathname === '/index.html' ? '/' : request;
   event.respondWith(
-    caches.match(request).then(cached => cached || fetch(request))
+    caches.match(cacheKey).then(cached => cached || fetch(request))
   );
 });
 
