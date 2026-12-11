@@ -39,13 +39,18 @@ self.addEventListener('install', event => {
   );
 });
 
+// Delete only THIS worker's old app-shell caches (PR #45 re-review, note
+// 2): an unscoped `key !== CACHE_NAME` sweep would also empty any second
+// cache later added on this origin (images, API responses) on every deploy.
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches
       .keys()
       .then(keys =>
         Promise.all(
-          keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))
+          keys
+            .filter(key => key.startsWith('app-shell-') && key !== CACHE_NAME)
+            .map(key => caches.delete(key))
         )
       )
       .then(() => clients.claim())

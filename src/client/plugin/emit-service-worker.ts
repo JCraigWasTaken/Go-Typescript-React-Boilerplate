@@ -151,7 +151,8 @@ export function emitServiceWorker(): Plugin {
       } catch (err) {
         const stderr = (err as { stderr?: Buffer }).stderr?.toString() ?? '';
         throw new Error(
-          `emit-service-worker: emitted worker is a syntax error:\n${stderr}`
+          `emit-service-worker: emitted worker is a syntax error:\n${stderr}`,
+          { cause: err }
         );
       }
 
