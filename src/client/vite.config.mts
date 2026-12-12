@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
-import { emitServiceWorker } from './plugin/emit-service-worker';
+import { emitServiceWorker } from './plugin/emit-service-worker.ts';
 
 // Vite replaces Create React App (react-scripts) as the client build tool and
 // dev server. Two CRA output conventions are kept deliberately:
