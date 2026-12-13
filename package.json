@@ -24,7 +24,7 @@
     "test:types:client": "gulp checkAPISchema && cd src/client && npx tsc --noEmit",
     "test:types:server": "cd src/server && npx tsc --noEmit",
     "test:types": "npm run test:types:client && npm run test:types:server",
-    "test:lint:client": "cd src/client && npx eslint src",
+    "test:lint:client": "cd src/client && npx eslint src plugin",
     "test:lint": "npm run test:lint:client",
     "build:apiSchema": "gulp build:apiSchema",
     "build:client": "gulp build:apiSchema && cd src/client && npm run build && ncp ./build ../../dist && rimraf ./build && rimraf ./node_modules",
