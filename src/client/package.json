@@ -14,7 +14,7 @@
     "@mui/material": "^9.6.0",
     "@mui/utils": "^9.6.0",
     "@testing-library/dom": "^10.4.2",
-    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.4.3",
     "@types/lodash": "^4.14.195",
