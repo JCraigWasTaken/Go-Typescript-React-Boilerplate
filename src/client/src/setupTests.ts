@@ -15,5 +15,17 @@ expect.extend(matchers);
 // jsdom environment keeps Node's native fetch/streams/TextEncoder globals,
 // which is what msw 2 needs, so they are gone (issue #18).
 
+const NativeRequest = globalThis.Request;
+
+globalThis.Request = class extends NativeRequest {
+  constructor(input: RequestInfo | URL, init?: RequestInit) {
+    const resolvedInput =
+      typeof input === 'string' && input.startsWith('/') && globalThis.location
+        ? new URL(input, globalThis.location.origin)
+        : input;
+    super(resolvedInput, init);
+  }
+};
+
 console.error = vi.fn();
 console.warn = vi.fn();

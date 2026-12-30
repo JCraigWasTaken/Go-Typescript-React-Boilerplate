@@ -15,5 +15,12 @@ describe('generalUtil', () => {
       };
       expect(generalUtil.isError(response)).toEqual(false);
     });
+    test('should return false for null and non-object responses', () => {
+      expect(generalUtil.isError(null)).toEqual(false);
+      expect(generalUtil.isError('error')).toEqual(false);
+    });
+    test('should return false if the error property is undefined', () => {
+      expect(generalUtil.isError({ error: undefined })).toEqual(false);
+    });
   });
 });

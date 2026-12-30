@@ -3,7 +3,6 @@ import { renderHook, waitFor } from '@testing-library/react';
 
 import Hook, { IUseHomePageProps } from './useHomePage';
 import helper from './homePageHelper';
-import { TTableArgs } from '../../typescript/ITCommon';
 import { act } from 'react';
 
 // Vitest hoists module mocks to the top of the file; declare them at the
