@@ -14,11 +14,11 @@ import {
   successHandlers,
   undefinedHandlers,
   errorHandlers_APIDisconnect,
+  errorHandlers_APINetwork,
   errorHandlers_APIInternal,
 } from '../../mocks/apiMock';
 import helper from './homePageHelper';
 import { mock_endpointsCommon_SumResponse } from '../../mocks/apiResponseDataMock';
-import { TTableArgs } from '../../typescript/ITCommon';
 
 // Setup mock server
 const server = setupServer(...successHandlers);
@@ -56,6 +56,11 @@ describe('homePageHelper', () => {
       const result = await helper.pageLoad();
       expect(result).toEqual('Not OK');
     });
+    test('should return "Not OK" if the network request fails', async () => {
+      server.use(...errorHandlers_APINetwork);
+      const result = await helper.pageLoad();
+      expect(result).toEqual('Not OK');
+    });
     test('should return "Not OK" if the API has internal error', async () => {
       server.use(...errorHandlers_APIInternal);
       const result = await helper.pageLoad();
@@ -76,6 +81,11 @@ describe('homePageHelper', () => {
     });
     test('should return 0 if the API is disconnected', async () => {
       server.use(...errorHandlers_APIDisconnect);
+      const result = await helper.handleCalculatorClick_Server([1, 2, 3]);
+      expect(result).toEqual(0);
+    });
+    test('should return 0 if the network request fails', async () => {
+      server.use(...errorHandlers_APINetwork);
       const result = await helper.handleCalculatorClick_Server([1, 2, 3]);
       expect(result).toEqual(0);
     });

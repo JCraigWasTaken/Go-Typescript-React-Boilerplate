@@ -1,6 +1,10 @@
 // mocks/handlers.js
 import { http, HttpResponse } from 'msw';
-import { mockEndpointResponses, setMockUndefined } from './apiResponseDataMock';
+import {
+  mockEndpointResponses,
+  mockErrorResponse,
+  setMockUndefined,
+} from './apiResponseDataMock';
 
 export const successHandlers = [
   http.get('/api/common/health', () => {
@@ -42,11 +46,20 @@ export const errorHandlers_APIDisconnect = [
   }),
 ];
 
-export const errorHandlers_APIInternal = [
+export const errorHandlers_APINetwork = [
   http.get('/api/common/health', () => {
-    return HttpResponse.json({ error: 'Error' });
+    return HttpResponse.error();
   }),
   http.post('/api/common/sum', () => {
-    return HttpResponse.json({ error: 'Error' });
+    return HttpResponse.error();
+  }),
+];
+
+export const errorHandlers_APIInternal = [
+  http.get('/api/common/health', () => {
+    return HttpResponse.json(mockErrorResponse);
+  }),
+  http.post('/api/common/sum', () => {
+    return HttpResponse.json(mockErrorResponse);
   }),
 ];
